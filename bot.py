@@ -37,16 +37,17 @@ from yt_dlp.utils import DownloadError
 import mtp
 import music
 import tiktok
+from hardening import load_dotenv, redact, setup_logging, utc_now
+
+load_dotenv()
+setup_logging(os.environ.get("LOG_LEVEL", "INFO"))
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 MAX_SEND = 49 * 1024 * 1024        # Bot API path (50 MB limit)
 MAX_TOTAL = 1900 * 1024 * 1024    # MTProto path: stay safely under 2 GB
 
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO,
-)
 log = logging.getLogger("bot")
+_STARTED_AT = time.time()
 
 URL_RE = re.compile(r"https?://[^\s]+")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -76,7 +77,7 @@ def clean_error(msg: str) -> str:
     """Strip ANSI color codes and the 'ERROR: ' prefix yt-dlp adds."""
     msg = ANSI_RE.sub("", msg)
     msg = re.sub(r"^ERROR:\s*", "", msg.strip())
-    return msg
+    return redact(msg)
 
 
 def run_download(url: str, workdir: str) -> dict:
@@ -103,6 +104,8 @@ def run_download(url: str, workdir: str) -> dict:
         # videos (missing URLs on https formats). The android client is
         # unaffected and gives direct, mergeable streams.
         "extractor_args": {"youtube": {"player_client": ["android", "web", "ios"]}},
+        "socket_timeout": 30,
+        "retries": 3,
     }
     try:
         with YoutubeDL(ydl_opts) as ydl:
@@ -424,22 +427,40 @@ async def on_started(app: Application):
         log.error("MTProto client failed to start (large files >50MB will fail): %s", e)
 
 
-def _serve_health(port: int):
-    """Minimal HTTP server so hosts like Hugging Face see a listening port."""
+def _serve_health(port: int, host: str = "127.0.0.1"):
+    """Minimal HTTP health server.
+
+    Binds to loopback by default. Hosts that need a publicly reachable
+    liveness probe (Hugging Face Spaces, Render) opt in explicitly with
+    HEALTH_BIND=0.0.0.0. Only read-only health routes are exposed.
+    """
+    import json
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
     class H(BaseHTTPRequestHandler):
-        def do_GET(self):
+        def _send(self, body: bytes, ctype: str):
             self.send_response(200)
+            self.send_header("Content-Type", ctype)
             self.end_headers()
-            self.wfile.write(b"linktovid ok")
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path.split("?")[0] in ("/healthz", "/health"):
+                payload = {
+                    "status": "ok",
+                    "timestamp": utc_now(),
+                    "uptime_seconds": round(time.time() - _STARTED_AT, 1),
+                }
+                self._send(json.dumps(payload).encode(), "application/json")
+            else:
+                self._send(b"linktovid ok", "text/plain; charset=utf-8")
 
         def log_message(self, *a):
             pass
 
-    srv = HTTPServer(("0.0.0.0", port), H)
+    srv = HTTPServer((host, port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    log.info("health server on :%d", port)
+    log.info("health server on %s:%d", host, port)
 
 
 def main():
@@ -461,7 +482,7 @@ def main():
         _waited += 10
     hp = int(os.environ.get("PORT", "0") or 0)
     if hp:
-        _serve_health(hp)
+        _serve_health(hp, os.environ.get("HEALTH_BIND", "127.0.0.1"))
     ping_url = os.environ.get("SELF_PING_URL", "").strip()
     if ping_url:
         _keep_alive(ping_url)

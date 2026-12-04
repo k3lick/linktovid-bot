@@ -11,6 +11,8 @@ COPY *.py .
 
 # Hugging Face Spaces expects the app to listen on this port
 ENV PORT=7860
+# Container hosts need a reachable liveness probe; local runs stay on loopback.
+ENV HEALTH_BIND=0.0.0.0
 # HF has open networking: no websocket bridge needed, direct MTProto TCP
 ENV BRIDGE_MODE=0
 ENV PYTHONUNBUFFERED=1
