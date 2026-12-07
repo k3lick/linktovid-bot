@@ -24,3 +24,38 @@ LinkToVid downloader bot. Configure these Space secrets:
 - `python hardening.py .` runs a report-only risk scan (eval/exec/
   `shell=True`/`os.system`/pickle/unsafe YAML/TLS-off/hardcoded secrets).
   It never edits files.
+
+## Run locally
+
+Requires Python 3.10+ and FFmpeg (for video merging and mp3 conversion).
+Copy `.env.example` to `.env` and fill in at least `BOT_TOKEN`
+(`TELEGRAM_API_ID` / `TELEGRAM_API_HASH` too for >50 MB files).
+
+### Linux (bash)
+
+```bash
+sudo apt install ffmpeg
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python bot.py
+```
+
+### macOS
+
+```bash
+brew install ffmpeg python@3.11
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python bot.py
+```
+
+### Windows (PowerShell)
+
+```powershell
+winget install Gyan.FFmpeg Python.Python.3.11
+py -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+py bot.py
+```
+
+Or run the container instead: `docker build -t linktovid-bot . && docker run --env-file .env linktovid-bot`.
