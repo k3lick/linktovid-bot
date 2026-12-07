@@ -21,7 +21,6 @@ import logging
 import time
 from types import SimpleNamespace
 
-import pyrogram
 from pyrogram import Client
 
 log = logging.getLogger("mtp")

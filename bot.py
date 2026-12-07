@@ -333,7 +333,7 @@ async def handle_music(update: Update, context: ContextTypes.DEFAULT_TYPE,
             "(bot check). That's on my side, not your link — the "
             "cookies need refreshing.")
         await react(update, ReactionEmoji.NEUTRAL_FACE)   # 😐
-    except Exception as e:
+    except Exception:
         log.exception("music download failed")
         await update.message.reply_text(
             "Couldn't fetch that song. If the link is private or the song "
@@ -344,7 +344,9 @@ async def handle_music(update: Update, context: ContextTypes.DEFAULT_TYPE,
 
 
 async def handle_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    log.info("message from chat_id=%s user_id=%s", update.effective_chat.id, update.effective_user.id if update.effective_user else None)
+    log.info("message from chat_id=%s user_id=%s",
+             update.effective_chat.id,
+             update.effective_user.id if update.effective_user else None)
     text = update.message.text or ""
     match = URL_RE.search(text)
     if not match:

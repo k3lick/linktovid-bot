@@ -28,7 +28,8 @@ RISK_PATTERNS = [
     (re.compile(r"\bpickle\.load(s)?\s*\("), "high", "pickle_load"),
     (re.compile(r"yaml\.load\s*\((?![^)]*Loader\s*=\s*yaml\.SafeLoader)"), "medium", "unsafe_yaml_load"),
     (re.compile(r"verify\s*=\s*False"), "medium", "tls_verify_disabled"),
-    (re.compile(r"(AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|api[_-]?key\s*=\s*['\"][^'\"]{8,}['\"])"), "high", "hardcoded_secret"),
+    (re.compile(r"(AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|"
+                r"api[_-]?key\s*=\s*['\"][^'\"]{8,}['\"])"), "high", "hardcoded_secret"),
 ]
 
 
@@ -104,7 +105,9 @@ def risk_scan(root=".") -> list[dict]:
         for i, line in enumerate(p.read_text(errors="ignore").splitlines(), 1):
             for pat, severity, label in RISK_PATTERNS:
                 if pat.search(line):
-                    findings.append({"file": str(p), "line": i, "severity": severity, "label": label, "quote": redact(line.strip())[:180]})
+                    findings.append({"file": str(p), "line": i,
+                                     "severity": severity, "label": label,
+                                     "quote": redact(line.strip())[:180]})
     return findings
 
 

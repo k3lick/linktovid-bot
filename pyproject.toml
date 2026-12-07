@@ -1,0 +1,11 @@
+[tool.ruff]
+# Error-level rules only (pyflakes + pycodestyle errors), matching the
+# repo's previous flake8 max-line-length of 127. Broader style rules
+# (blind-except, import sorting, pyupgrade) are intentionally NOT enabled:
+# this codebase leans on broad excepts around network calls, and reformatting
+# whole files for style would churn behaviour-adjacent code for no gain.
+line-length = 127
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F"]
